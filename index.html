@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎵 网易云音乐播放器</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  min-height: 100vh;
+  color: #eee;
+}
+
+.container { max-width:900px; margin:0 auto; padding:20px; }
+
+/* 头部 */
+.header {
+  text-align: center;
+  padding: 30px 0 20px;
+}
+.header h1 {
+  font-size: 2em;
+  background: linear-gradient(135deg, #e94560, #533483);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 8px;
+}
+.header p { color:#888; font-size:0.9em; }
+
+/* 搜索 */
+.search-box {
+  display:flex;
+  gap:10px;
+  margin-bottom:20px;
+}
+.search-box input {
+  flex:1;
+  padding:14px 20px;
+  border:2px solid #333;
+  border-radius:25px;
+  background:#1a1a2e;
+  color:#fff;
+  font-size:16px;
+  outline:none;
+  transition: border-color .3s;
+}
+.search-box input:focus { border-color:#e94560; }
+.search-box button {
+  padding:14px 30px;
+  border:none;
+  border-radius:25px;
+  background:linear-gradient(135deg, #e94560, #c23152);
+  color:#fff;
+  font-size:16px;
+  cursor:pointer;
+  transition: transform .2s, box-shadow .2s;
+}
+.search-box button:hover {
+  transform:translateY(-2px);
+  box-shadow:0 5px 20px rgba(233,69,96,.4);
+}
+
+/* 当前播放 */
+.now-playing {
+  background:rgba(255,255,255,0.05);
+  border-radius:16px;
+  padding:20px;
+  margin-bottom:20px;
+  backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,0.1);
+}
+.player-controls {
+  display:flex;
+  align-items:center;
+  gap:15px;
+}
+.cover {
+  width:80px; height:80px;
+  border-radius:12px;
+  background:#333;
+  flex-shrink:0;
+  overflow:hidden;
+}
+.cover img { width:100%; height:100%; object-fit:cover; }
+.cover.playing { animation:spin 10s linear infinite paused; }
+.cover.playing.active { animation-play-state:running; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+.player-info { flex:1; min-width:0; }
+.player-info .title {
+  font-size:1.1em;
+  font-weight:600;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.player-info .artist {
+  color:#999;
+  font-size:0.85em;
+  margin-top:4px;
+}
+.progress-bar {
+  width:100%;
+  height:4px;
+  background:rgba(255,255,255,0.1);
+  border-radius:2px;
+  margin-top:12px;
+  cursor:pointer;
+  position:relative;
+}
+.progress-fill {
+  height:100%;
+  background:linear-gradient(90deg, #e94560, #f06292);
+  border-radius:2px;
+  width:0%;
+  transition:width .1s linear;
+}
+.time-info {
+  display:flex;
+  justify-content:space-between;
+  font-size:0.75em;
+  color:#666;
+  margin-top:4px;
+}
+
+.play-btn {
+  width:48px; height:48px;
+  border-radius:50%;
+  border:none;
+  background:linear-gradient(135deg, #e94560, #533483);
+  color:#fff;
+  font-size:20px;
+  cursor:pointer;
+  flex-shrink:0;
+  transition:transform .2s;
+}
+.play-btn:hover { transform:scale(1.1); }
+
+/* 热歌榜/推荐 */
+.tabs {
+  display:flex;
+  gap:10px;
+  margin-bottom:15px;
+  flex-wrap:wrap;
+}
+.tab-btn {
+  padding:8px 20px;
+  border-radius:20px;
+  border:1px solid rgba(255,255,255,0.2);
+  background:transparent;
+  color:#aaa;
+  cursor:pointer;
+  transition:all .3s;
+  font-size:14px;
+}
+.tab-btn:hover, .tab-btn.active {
+  background:rgba(233,69,96,0.2);
+  border-color:#e94560;
+  color:#e94560;
+}
+
+/* 歌曲列表 */
+.song-list { list-style:none; }
+.song-item {
+  display:flex;
+  align-items:center;
+  padding:12px 16px;
+  border-radius:12px;
+  cursor:pointer;
+  transition:background .2s;
+  gap:12px;
+}
+.song-item:hover { background:rgba(255,255,255,0.05); }
+.song-item.active { background:rgba(233,69,96,0.15); }
+.song-item .index {
+  width:28px;
+  text-align:center;
+  color:#666;
+  font-size:0.9em;
+  flex-shrink:0;
+}
+.song-item .song-cover {
+  width:40px; height:40px;
+  border-radius:6px;
+  flex-shrink:0;
+  overflow:hidden;
+  background:#333;
+}
+.song-item .song-cover img { width:100%; height:100%; object-fit:cover; }
+.song-item .song-info { flex:1; min-width:0; }
+.song-item .song-name {
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font-size:0.95em;
+}
+.song-item .song-artist {
+  color:#888;
+  font-size:0.8em;
+  margin-top:2px;
+}
+.song-item .song-time {
+  color:#666;
+  font-size:0.8em;
+  flex-shrink:0;
+}
+
+.loading {
+  text-align:center;
+  padding:40px;
+  color:#666;
+}
+.loading::after {
+  content:'...';
+  animation:dots 1.5s steps(4, end) infinite;
+}
+@keyframes dots { 0%,20% { content:'.'; } 40% { content:'..'; } 60%,100% { content:'...'; } }
+
+.footer {
+  text-align:center;
+  padding:30px;
+  color:#555;
+  font-size:0.8em;
+}
+.footer a { color:#e94560; text-decoration:none; }
+
+/* 歌词区 */
+.lyric-box {
+  background:rgba(255,255,255,0.03);
+  border-radius:12px;
+  padding:16px;
+  margin-top:15px;
+  max-height:200px;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,0.05);
+}
+.lyric-box .lyric-line {
+  text-align:center;
+  padding:4px 0;
+  color:#666;
+  font-size:0.85em;
+  transition:all .3s;
+}
+.lyric-box .lyric-line.current {
+  color:#e94560;
+  font-size:1em;
+  font-weight:600;
+}
+
+@media (max-width:600px) {
+  .container { padding:10px; }
+  .player-controls { flex-wrap:wrap; }
+  .cover { width:60px; height:60px; }
+  .play-btn { width:40px; height:40px; font-size:16px; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>🎵 音乐播放器</h1>
+    <p>基于网易云音乐 · 免费畅听</p>
+  </div>
+
+  <!-- 搜索 -->
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="搜索歌曲、歌手、专辑..." />
+    <button onclick="search()">🔍 搜索</button>
+  </div>
+
+  <!-- 当前播放 -->
+  <div class="now-playing" id="nowPlaying">
+    <div class="player-controls">
+      <div class="cover" id="coverBox">
+        <img id="coverImg" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23333' width='100' height='100'/><text x='50' y='58' text-anchor='middle' fill='%23666' font-size='36'>🎵</text></svg>" alt="">
+      </div>
+      <div class="player-info">
+        <div class="title" id="songTitle">未播放</div>
+        <div class="artist" id="songArtist">-</div>
+        <div class="progress-bar" id="progressBar" onclick="seek(event)">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="time-info">
+          <span id="currentTime">00:00</span>
+          <span id="totalTime">00:00</span>
+        </div>
+      </div>
+      <button class="play-btn" id="playBtn" onclick="togglePlay()">▶️</button>
+    </div>
+    <!-- 歌词 -->
+    <div class="lyric-box" id="lyricBox">
+      <div class="lyric-line">暂无歌词</div>
+    </div>
+  </div>
+
+  <!-- 标签页 -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('hot')">🔥 热歌榜</button>
+    <button class="tab-btn" onclick="switchTab('new')">🆕 新歌速递</button>
+    <button class="tab-btn" onclick="switchTab('search')">🔍 搜索结果</button>
+  </div>
+
+  <!-- 列表 -->
+  <ul class="song-list" id="songList">
+    <div class="loading">加载中</div>
+  </ul>
+
+  <div class="footer">
+    数据来源：<a href="https://music.163.com" target="_blank">网易云音乐</a> · API by Meting
+  </div>
+</div>
+
+<audio id="audio" preload="auto"></audio>
+
+<script>
+const API = 'https://api.injahow.cn/meting/';
+const audio = document.getElementById('audio');
+let currentPlaylist = [];
+let currentIndex = -1;
+let currentTab = 'hot';
+let lyrics = [];
+
+// ===== API 调用 =====
+async function api(params) {
+  const url = API + '?' + new URLSearchParams({...params, server:'netease'});
+  const res = await fetch(url);
+  return res.json();
+}
+
+// ===== 搜索 =====
+async function search() {
+  const kw = document.getElementById('searchInput').value.trim();
+  if (!kw) return;
+  switchTab('search');
+  document.getElementById('songList').innerHTML = '<div class="loading">搜索中</div>';
+  try {
+    const data = await api({type:'search', id:kw, limit:30});
+    if (Array.isArray(data) && data.length > 0) {
+      currentPlaylist = data;
+      renderList(data);
+    } else {
+      document.getElementById('songList').innerHTML = '<div class="loading" style="animation:none">未找到相关歌曲 😔</div>';
+    }
+  } catch(e) {
+    document.getElementById('songList').innerHTML = '<div class="loading" style="animation:none">搜索失败，请重试</div>';
+    console.error(e);
+  }
+}
+
+// Enter 搜索
+document.getElementById('searchInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') search();
+});
+
+// ===== 标签切换 =====
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  if (tab === 'hot') loadHotSongs();
+  else if (tab === 'new') loadNewSongs();
+  // search 保留上一次结果
+}
+
+// ===== 热歌榜 =====
+async function loadHotSongs() {
+  document.getElementById('songList').innerHTML = '<div class="loading">加载中</div>';
+  try {
+    const data = await api({type:'playlist', id:'3778678'}); // 网易云热歌榜
+    if (Array.isArray(data) && data.length > 0) {
+      currentPlaylist = data;
+      renderList(data);
+    } else {
+      document.getElementById('songList').innerHTML = '<div class="loading" style="animation:none">加载失败，请重试</div>';
+    }
+  } catch(e) {
+    document.getElementById('songList').innerHTML = '<div class="loading" style="animation:none">网络错误，请检查连接</div>';
+  }
+}
+
+// ===== 新歌速递 =====
+async function loadNewSongs() {
+  document.getElementById('songList').innerHTML = '<div class="loading">加载中</div>';
+  try {
+    // 多个热门歌单
+    const data = await api({type:'playlist', id:'3779629'}); // 新歌榜
+    if (Array.isArray(data) && data.length > 0) {
+      currentPlaylist = data;
+      renderList(data);
+    } else {
+      document.getElementById('songList').innerHTML = '<div class="loading" style="animation:none">加载失败</div>';
+    }
+  } catch(e) {
+    document.getElementById('songList').innerHTML = '<div class="loading" style="animation:none">网络错误</div>';
+  }
+}
+
+// ===== 渲染列表 =====
+function renderList(songs) {
+  const list = document.getElementById('songList');
+  list.innerHTML = songs.map((s, i) => `
+    <li class="song-item ${i === currentIndex ? 'active' : ''}" onclick="playSong(${i})">
+      <span class="index">${i + 1}</span>
+      <div class="song-cover"><img src="${s.pic || ''}" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><rect fill=%22%23333%22 width=%2240%22 height=%2240%22/><text x=%2220%22 y=%2226%22 text-anchor=%22middle%22 fill=%22%23666%22 font-size=%2216%22>🎵</text></svg>'"></div>
+      <div class="song-info">
+        <div class="song-name">${s.name || s.title || '未知'}</div>
+        <div class="song-artist">${s.artist || s.author || '未知歌手'}</div>
+      </div>
+      <span class="song-time">--:--</span>
+    </li>
+  `).join('');
+}
+
+// ===== 播放歌曲 =====
+async function playSong(index) {
+  const song = currentPlaylist[index];
+  const songId = song.id || song.songid;
+  if (!songId) return;
+
+  currentIndex = index;
+  document.getElementById('songTitle').textContent = song.name || song.title || '未知';
+  document.getElementById('songArtist').textContent = song.artist || song.author || '未知';
+  document.getElementById('coverImg').src = song.pic || '';
+  document.getElementById('playBtn').textContent = '⏸️';
+
+  // 高亮当前行
+  renderList(currentPlaylist);
+
+  try {
+    const urlData = await api({type:'url', id:songId});
+    if (urlData && urlData.url) {
+      audio.src = urlData.url;
+      audio.play();
+      document.getElementById('coverBox').classList.add('playing');
+      document.getElementById('coverBox').classList.add('active');
+    } else {
+      alert('该歌曲暂无播放源');
+    }
+  } catch(e) {
+    alert('获取播放地址失败');
+  }
+
+  // 加载歌词
+  loadLyric(songId);
+}
+
+// ===== 歌词 =====
+async function loadLyric(songId) {
+  try {
+    const data = await api({type:'lrc', id:songId});
+    if (data && data.lyric) {
+      lyrics = parseLyric(data.lyric);
+      const box = document.getElementById('lyricBox');
+      box.innerHTML = lyrics.map(l => `<div class="lyric-line">${l.text || '...'}</div>`).join('');
+    } else {
+      document.getElementById('lyricBox').innerHTML = '<div class="lyric-line">暂无歌词</div>';
+      lyrics = [];
+    }
+  } catch(e) {
+    lyrics = [];
+  }
+}
+
+function parseLyric(lrc) {
+  const lines = lrc.split('\n');
+  const result = [];
+  for (const line of lines) {
+    const match = line.match(/\[(\d{2}):(\d{2}(?:\.\d+)?)\](.*)/);
+    if (match) {
+      result.push({
+        time: parseInt(match[1]) * 60 + parseFloat(match[2]),
+        text: match[3].trim()
+      });
+    }
+  }
+  return result;
+}
+
+// ===== 控制 =====
+function togglePlay() {
+  if (audio.paused) {
+    audio.play();
+    document.getElementById('playBtn').textContent = '⏸️';
+    document.getElementById('coverBox').classList.add('active');
+  } else {
+    audio.pause();
+    document.getElementById('playBtn').textContent = '▶️';
+    document.getElementById('coverBox').classList.remove('active');
+  }
+}
+
+// ===== 进度条 =====
+audio.addEventListener('timeupdate', () => {
+  if (audio.duration) {
+    const pct = (audio.currentTime / audio.duration) * 100;
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('currentTime').textContent = formatTime(audio.currentTime);
+    document.getElementById('totalTime').textContent = formatTime(audio.duration);
+
+    // 歌词同步
+    if (lyrics.length > 0) {
+      let cur = -1;
+      for (let i = lyrics.length - 1; i >= 0; i--) {
+        if (audio.currentTime >= lyrics[i].time) {
+          cur = i;
+          break;
+        }
+      }
+      const lines = document.querySelectorAll('.lyric-line');
+      lines.forEach((el, i) => el.classList.toggle('current', i === cur));
+      if (cur >= 0 && cur < lines.length) {
+        lines[cur].scrollIntoView({block:'center', behavior:'smooth'});
+      }
+    }
+  }
+});
+
+audio.addEventListener('ended', () => {
+  // 下一首
+  if (currentIndex < currentPlaylist.length - 1) {
+    playSong(currentIndex + 1);
+  } else {
+    document.getElementById('playBtn').textContent = '▶️';
+    document.getElementById('coverBox').classList.remove('active');
+  }
+});
+
+audio.addEventListener('loadedmetadata', () => {
+  document.getElementById('totalTime').textContent = formatTime(audio.duration);
+});
+
+function seek(e) {
+  const bar = document.getElementById('progressBar');
+  const rect = bar.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  if (audio.duration) audio.currentTime = pct * audio.duration;
+}
+
+function formatTime(s) {
+  if (isNaN(s)) return '00:00';
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+}
+
+// ===== 初始化 =====
+loadHotSongs();
+</script>
+
+</body>
+</html>
